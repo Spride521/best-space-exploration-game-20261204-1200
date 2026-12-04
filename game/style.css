@@ -1,0 +1,86 @@
+/* style.css — the fiction's interface: deep-space navy, amber starlight,
+   cyan ship systems. One job: make the HUD readable at a glance. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #050914; }
+body { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #dfe9ff; }
+#stage { position: relative; width: 100vw; height: 100vh; }
+#game { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+#hud-top {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(4,8,18,0.88), rgba(4,8,18,0.35) 80%, transparent);
+  pointer-events: none; font-size: 13px;
+}
+.hud-block.ship-name { font-size: 19px; font-weight: 700; letter-spacing: 1px; color: #ffe9b0; white-space: nowrap; }
+.hud-block.ship-name span { display: block; font-size: 10px; font-weight: 400; color: #8fa8d8; letter-spacing: 2px; }
+.bars { min-width: 250px; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.bar-row label { width: 74px; font-size: 11px; color: #9fb4e0; letter-spacing: 1px; }
+.bar { flex: 1; height: 16px; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); border-radius: 3px; overflow: hidden; }
+.fill { height: 100%; font-size: 11px; line-height: 16px; text-align: right; padding-right: 5px; color: #06101f; font-weight: 700; white-space: nowrap; transition: width 0.15s linear; }
+.fill.fuel { background: linear-gradient(90deg, #ffb347, #ffd678); }
+.fill.hull { background: linear-gradient(90deg, #59d6ff, #9fe8ff); }
+.bar-row.low .fill { background: linear-gradient(90deg, #e2583e, #ff8a6b); color: #fff; }
+.nums { display: flex; gap: 10px; font-size: 13px; color: #9fb4e0; white-space: nowrap; }
+.nums b { color: #fff; font-size: 16px; margin-left: 2px; }
+.objective { margin-left: auto; font-size: 12px; color: #ffd678; text-align: right; max-width: 230px; white-space: nowrap; }
+
+#map-wrap { position: absolute; top: 74px; right: 12px; pointer-events: none; }
+.map-title, .log-title { font-size: 10px; letter-spacing: 2px; color: #8fa8d8; margin-bottom: 4px; text-align: right; }
+#minimap { border: 1px solid rgba(160,190,255,0.35); border-radius: 4px; display: block; }
+
+#log-wrap { position: absolute; right: 12px; top: 258px; width: 300px; pointer-events: none; }
+#discovery-log { display: flex; flex-direction: column; gap: 6px; }
+.log-entry {
+  background: rgba(6,12,28,0.82); border: 1px solid rgba(125,255,176,0.35);
+  border-left: 3px solid #7dffb0; border-radius: 4px; padding: 6px 8px; font-size: 12px;
+}
+.log-entry b { display: block; color: #7dffb0; margin-bottom: 2px; font-size: 12px; }
+.log-entry span { color: #c8d6f2; line-height: 1.45; }
+
+#hint {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+  font-size: 13px; color: #ffe9b0; background: rgba(4,8,18,0.75);
+  padding: 7px 14px; border-radius: 20px; border: 1px solid rgba(255,233,176,0.3);
+  pointer-events: none; white-space: nowrap;
+}
+#banner {
+  position: absolute; top: 74px; left: 50%; transform: translateX(-50%);
+  font-size: 14px; font-weight: 700; color: #ffb0a0;
+  background: rgba(60,10,5,0.85); padding: 8px 16px; border-radius: 6px;
+  border: 1px solid rgba(255,120,80,0.5); pointer-events: none; white-space: nowrap;
+}
+.hidden { display: none !important; }
+
+.screen {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(3,6,14,0.55); pointer-events: none;
+}
+.panel {
+  pointer-events: auto; text-align: center; max-width: 620px; padding: 30px 40px;
+  background: rgba(6,12,28,0.92); border: 1px solid rgba(160,190,255,0.35); border-radius: 12px;
+  box-shadow: 0 0 60px rgba(80,140,255,0.25);
+}
+.panel h1 { font-size: 44px; letter-spacing: 6px; color: #ffe9b0; margin-bottom: 4px; }
+.panel h1.win { color: #7dffb0; }
+.panel h1.lose { color: #ff8a6b; }
+.panel .sub { font-size: 12px; letter-spacing: 3px; color: #8fa8d8; margin-bottom: 16px; }
+.panel .goal { font-size: 15px; line-height: 1.7; color: #e8eefc; margin-bottom: 16px; }
+.howto { text-align: left; font-size: 13.5px; line-height: 1.9; color: #c8d6f2;
+  background: rgba(255,255,255,0.05); border-radius: 8px; padding: 12px 18px; margin-bottom: 16px; }
+.howto b { color: #ffd678; }
+.howto .warn { color: #ffb0a0; margin-top: 6px; line-height: 1.6; }
+.start { font-size: 13px; color: #9fb4e0; margin-bottom: 14px; }
+.start b { color: #fff; }
+button {
+  font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #06101f;
+  background: linear-gradient(180deg, #ffd678, #ffb347); border: none; border-radius: 8px;
+  padding: 12px 34px; cursor: pointer;
+}
+button:hover { filter: brightness(1.1); }
+#end-text { font-size: 15px; line-height: 1.7; color: #e8eefc; margin: 10px 0 16px; }
+.stats { font-size: 14px; line-height: 1.9; color: #c8d6f2; background: rgba(255,255,255,0.05);
+  border-radius: 8px; padding: 12px 18px; margin-bottom: 16px; }
+.stats b { color: #ffd678; }

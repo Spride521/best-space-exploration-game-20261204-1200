@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星渊勘测 · Starlight Survey</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <!-- Top HUD: resources, always visible -->
+  <div id="hud-top">
+    <div class="hud-block ship-name">萤火号 <span>KESTREL 星系勘测</span></div>
+    <div class="hud-block bars">
+      <div class="bar-row"><label>燃料 FUEL</label><div class="bar"><div id="hud-fuel" class="fill fuel">100 / 100</div></div></div>
+      <div class="bar-row"><label>船体 HULL</label><div class="bar"><div id="hud-hull" class="fill hull">100 / 100</div></div></div>
+    </div>
+    <div class="hud-block nums">
+      <div>矿石 ORE <b id="hud-ore">0</b></div>
+      <div>数据 DATA <b id="hud-data">0</b></div>
+      <div>信用点 CR <b id="hud-credits">0</b></div>
+      <div>时间 T+<b id="hud-clock">00:00</b></div>
+    </div>
+    <div class="hud-block objective"><span id="hud-objective">目标：勘测 0 / 9 · 回灯塔站补给</span></div>
+  </div>
+
+  <!-- Minimap -->
+  <div id="map-wrap">
+    <div class="map-title">星图 STAR MAP</div>
+    <canvas id="minimap" width="150" height="150"></canvas>
+  </div>
+
+  <!-- Discovery log -->
+  <div id="log-wrap">
+    <div class="log-title">发现日志 DISCOVERY LOG</div>
+    <div id="discovery-log"></div>
+  </div>
+
+  <div id="hint"></div>
+  <div id="banner" class="hidden"></div>
+
+  <!-- Title screen with how-to-play -->
+  <div id="screen-title" class="screen">
+    <div class="panel">
+      <h1>星渊勘测</h1>
+      <div class="sub">STARLIGHT SURVEY · Kestrel 星系</div>
+      <p class="goal">驾驶萤火号勘测 Kestrel 星系：扫描 <b>6 颗行星</b>与 <b>3 处异象</b>，采集矿石与燃料，<br>躲开小行星带与太阳耀斑，带着全部数据返回<b>灯塔站</b>。</p>
+      <div class="howto">
+        <div><b>W / ↑</b> 推进 <b>A D / ← →</b> 转向 <b>S</b> 制动</div>
+        <div><b>鼠标点击</b> 星图任意处：自动导航飞过去</div>
+        <div>靠近目标按住 <b>E</b> 扫描发现 · 靠近行星低速按住 <b>F</b> 采集</div>
+        <div><b>H</b> 矿石应急换燃料 · 灯塔站补满燃料船体、出售矿石 · <b>M</b> 静音</div>
+        <div class="warn">恒星高温会烧船体 · 小行星撞击 -12 船体 · 耀斑环扫过 -18 船体<br>燃料耗尽又漂不动，8 秒后任务失败——留点燃料回家。</div>
+      </div>
+      <div class="start">按 <b>回车 / 空格</b> 或点击开始出航</div>
+      <button id="start-btn">开始勘测 LAUNCH</button>
+    </div>
+  </div>
+
+  <!-- End screen -->
+  <div id="screen-end" class="screen hidden">
+    <div class="panel">
+      <h1 id="end-title">任务完成</h1>
+      <p id="end-text"></p>
+      <div id="end-stats" class="stats"></div>
+      <div class="start">按 <b>回车 / 空格</b> 再飞一次</div>
+      <button id="again-btn">再飞一次 FLY AGAIN</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+<script>
+  // The start / again buttons are plain DOM; the game loop listens for Enter/Space.
+  document.getElementById('start-btn').addEventListener('click', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
+  });
+  document.getElementById('again-btn').addEventListener('click', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
+  });
+</script>
+</body>
+</html>
