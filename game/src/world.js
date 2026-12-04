@@ -1,7 +1,7 @@
 // world.js — builds the Kestrel system: star, planets, station, anomalies,
 // asteroid belt and the background starfield. One job: the map and its motion.
 
-import { WORLD, PLANETS, ANOMALIES, STATION } from './config.js';
+import { WORLD, PLANETS, ANOMALIES, STATION, FLARE } from './config.js';
 import { makeRng, range } from './random.js';
 
 export function buildWorld() {
@@ -49,7 +49,7 @@ export function buildWorld() {
     anomalies,
     asteroids,
     station: { ...STATION, angle: 0.6, scanned: false },
-    flare: { nextAt: 40, warnUntil: 0, ringRadius: 0, active: false },
+    flare: { nextAt: FLARE.firstAtSeconds, warnUntil: 0, ringRadius: 0, active: false },
     time: 0,
   };
 }
@@ -82,14 +82,14 @@ export function updateWorld(world, dt) {
   const f = world.flare;
   if (!f.active && world.time >= f.nextAt) {
     f.active = true;
-    f.warnUntil = world.time + 3;
+    f.warnUntil = world.time + FLARE.warnSeconds;
     f.ringRadius = 0;
   }
   if (f.active && world.time >= f.warnUntil) {
-    f.ringRadius += 420 * dt;
+    f.ringRadius += FLARE.ringSpeed * dt;
     if (f.ringRadius > WORLD.systemRadius + 400) {
       f.active = false;
-      f.nextAt = world.time + 48;
+      f.nextAt = world.time + FLARE.everySeconds;
     }
   }
 }

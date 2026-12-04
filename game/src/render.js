@@ -76,7 +76,9 @@ export function render(ctx, view, game) {
 
   ctx.save();
   ctx.translate(w / 2 - camera.x, h / 2 - camera.y);
-  const t = world.time;
+  // On the title screen the world clock is frozen at 0; animate twinkle,
+  // drift and rotation on the separate visual clock instead.
+  const t = game.phase === 'title' ? game.visualTime : world.time;
 
   // Starfield (parallax 0.4 so it feels deep).
   for (const s of world.starfield) {

@@ -18,8 +18,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Micros
 .bars { min-width: 250px; }
 .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 .bar-row label { width: 74px; font-size: 11px; color: #9fb4e0; letter-spacing: 1px; }
-.bar { flex: 1; height: 16px; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); border-radius: 3px; overflow: hidden; }
-.fill { height: 100%; font-size: 11px; line-height: 16px; text-align: right; padding-right: 5px; color: #06101f; font-weight: 700; white-space: nowrap; transition: width 0.15s linear; }
+.bar { position: relative; flex: 1; height: 16px; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22); border-radius: 3px; overflow: hidden; }
+.fill { height: 100%; transition: width 0.15s linear; }
+.bar-text { position: absolute; inset: 0; font-size: 11px; line-height: 16px; text-align: right; padding-right: 5px; color: #fff; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.8); pointer-events: none; white-space: nowrap; }
 .fill.fuel { background: linear-gradient(90deg, #ffb347, #ffd678); }
 .fill.hull { background: linear-gradient(90deg, #59d6ff, #9fe8ff); }
 .bar-row.low .fill { background: linear-gradient(90deg, #e2583e, #ff8a6b); color: #fff; }
@@ -29,7 +30,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Micros
 
 #map-wrap { position: absolute; top: 74px; right: 12px; pointer-events: none; }
 .map-title, .log-title { font-size: 10px; letter-spacing: 2px; color: #8fa8d8; margin-bottom: 4px; text-align: right; }
-#minimap { border: 1px solid rgba(160,190,255,0.35); border-radius: 4px; display: block; }
+#minimap { border: 1px solid rgba(160,190,255,0.35); border-radius: 4px; display: block; pointer-events: auto; cursor: pointer; }
 
 #log-wrap { position: absolute; right: 12px; top: 258px; width: 300px; pointer-events: none; }
 #discovery-log { display: flex; flex-direction: column; gap: 6px; }

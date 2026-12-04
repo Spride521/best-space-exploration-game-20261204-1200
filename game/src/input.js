@@ -1,7 +1,7 @@
 // input.js — keyboard + mouse, in one place. One job: turn player intent into
 // a plain control object the game loop reads every frame.
 
-export function createInput(canvas) {
+export function createInput(canvas, minimap) {
   const keys = new Set();
   const pressed = new Set(); // keydown edge: survives a fast keyup before the next frame reads it
   const state = {
@@ -20,12 +20,24 @@ export function createInput(canvas) {
   function onMouseDown(e) {
     if (e.button !== 0) return;
     state.clicked = true;
+    state.clickSource = 'canvas';
+    state.clickX = e.clientX;
+    state.clickY = e.clientY;
+  }
+  function onMinimapMouseDown(e) {
+    if (e.button !== 0) return;
+    state.clicked = true;
+    state.clickSource = 'minimap';
     state.clickX = e.clientX;
     state.clickY = e.clientY;
   }
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  // A stuck held key (e.g. a synthetic keydown with no keyup) must never
+  // survive the window losing focus: clear the held set on blur.
+  window.addEventListener('blur', () => { keys.clear(); });
   canvas.addEventListener('mousedown', onMouseDown);
+  if (minimap) minimap.addEventListener('mousedown', onMinimapMouseDown);
 
   function held(...codes) { return codes.some((c) => keys.has(c)); }
   function pressedOnce(code) {
@@ -53,8 +65,11 @@ export function createInput(canvas) {
     consumeClick() {
       if (!state.clicked) return null;
       state.clicked = false;
-      return { x: state.clickX, y: state.clickY };
+      return { x: state.clickX, y: state.clickY, source: state.clickSource || 'canvas' };
     },
+    // One-shot confirm for the DOM buttons: adds a single Enter edge without
+    // touching the held-keys set, so a click can never leave Enter stuck.
+    pressConfirm() { pressed.add('Enter'); },
     setWaypoint(w) { state.waypoint = w; },
     clearWaypoint() { state.waypoint = null; },
     get waypoint() { return state.waypoint; },

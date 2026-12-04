@@ -14,8 +14,8 @@
   <div id="hud-top">
     <div class="hud-block ship-name">萤火号 <span>KESTREL 星系勘测</span></div>
     <div class="hud-block bars">
-      <div class="bar-row"><label>燃料 FUEL</label><div class="bar"><div id="hud-fuel" class="fill fuel">100 / 100</div></div></div>
-      <div class="bar-row"><label>船体 HULL</label><div class="bar"><div id="hud-hull" class="fill hull">100 / 100</div></div></div>
+      <div class="bar-row"><label>燃料 FUEL</label><div class="bar"><div id="hud-fuel" class="fill fuel"></div><span id="hud-fuel-text" class="bar-text">100 / 100</span></div></div>
+      <div class="bar-row"><label>船体 HULL</label><div class="bar"><div id="hud-hull" class="fill hull"></div><span id="hud-hull-text" class="bar-text">100 / 100</span></div></div>
     </div>
     <div class="hud-block nums">
       <div>矿石 ORE <b id="hud-ore">0</b></div>
@@ -72,13 +72,18 @@
 </div>
 <script type="module" src="src/main.js"></script>
 <script>
-  // The start / again buttons are plain DOM; the game loop listens for Enter/Space.
-  document.getElementById('start-btn').addEventListener('click', () => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
-  });
-  document.getElementById('again-btn').addEventListener('click', () => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
-  });
+  // The start / again buttons are plain DOM; they call the game's one-shot
+  // confirm path directly (a synthetic keydown with no keyup would leave
+  // Enter stuck in the held-keys set and break the next click).
+  function confirmGame() {
+    if (window.__confirmGame) window.__confirmGame();
+    else {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter' }));
+    }
+  }
+  document.getElementById('start-btn').addEventListener('click', confirmGame);
+  document.getElementById('again-btn').addEventListener('click', confirmGame);
 </script>
 </body>
 </html>

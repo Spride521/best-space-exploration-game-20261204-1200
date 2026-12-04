@@ -39,6 +39,9 @@ export const HARVEST = {
   orePerSecond: 3,
   fuelPerSecond: 4, // gas giant scooping only
   creditsPerOre: 2,
+  oreCapPerPlanet: 60, // most ore one planet ever yields (score farming cap)
+  dataCapPerPlanet: 30, // most data one planet ever yields by sampling
+  maxHarvestSpeed: 70, // must be slower than this to harvest
 };
 
 export const FLARE = {

@@ -12,11 +12,13 @@ const ctx = canvas.getContext('2d');
 const minimap = document.getElementById('minimap');
 const mctx = minimap.getContext('2d');
 const audio = createAudio();
-const input = createInput(canvas);
+const input = createInput(canvas, minimap);
 
 const $ = (id) => document.getElementById(id);
 const hud = {
-  fuel: $('hud-fuel'), hull: $('hud-hull'), ore: $('hud-ore'), data: $('hud-data'),
+  fuel: $('hud-fuel'), fuelText: $('hud-fuel-text'),
+  hull: $('hud-hull'), hullText: $('hud-hull-text'),
+  ore: $('hud-ore'), data: $('hud-data'),
   credits: $('hud-credits'), clock: $('hud-clock'), objective: $('hud-objective'),
   log: $('discovery-log'), banner: $('banner'), hint: $('hint'),
   screenTitle: $('screen-title'), screenHowto: $('screen-howto'),
@@ -48,6 +50,7 @@ function newGame() {
     flareWarned: false,
     endReason: '',
     score: 0,
+    visualTime: 0, // title-screen animation clock; the mission clock stays at 0 until launch
   };
 }
 
@@ -101,7 +104,22 @@ function nearestPlanetForHarvest(game) {
 
 function scoreOf(game) {
   const s = game.ship;
-  return s.data * 100 + s.ore * 5 + s.credits * 2 + Math.max(0, s.hull) + Math.max(0, 300 - Math.floor(game.world.time));
+  // Whole units only, matching the floored numbers the HUD and end screen show.
+  return Math.floor(s.data) * 100 + Math.floor(s.ore) * 5 + s.credits * 2
+    + Math.max(0, Math.floor(s.hull))
+    + Math.max(0, WORLD.missionParSeconds - Math.floor(game.world.time));
+}
+
+// Sell whole ore at Beacon: one rule shared by docking service and the win
+// check, so both sell the same units for the same credits.
+function sellOre(game) {
+  const ship = game.ship;
+  const sold = Math.floor(ship.ore);
+  if (sold > 0) {
+    ship.credits += sold * HARVEST.creditsPerOre;
+    ship.ore -= sold;
+  }
+  return sold;
 }
 
 function endGame(game, won, reason) {
@@ -126,11 +144,12 @@ function tryWinCheck(game) {
   if (discoveriesDone(world) < discoveriesTotal(world)) return;
   const sp = stationPosition(world);
   const d = Math.hypot(sp.x - ship.x, sp.y - ship.y);
-  if (d < WORLD.stationDockRange + 40) {
-    ship.credits += ship.ore * HARVEST.creditsPerOre;
-    const oreSold = ship.ore;
-    ship.ore = 0;
-    endGame(game, true, `全部 ${discoveriesTotal(world)} 处目标勘测完毕，${oreSold} 单位矿石已在灯塔站出售，数据安全送达。Kestrel 星系的星图从此有了你的名字。`);
+  // Same arrival range as the docking service: the win only fires once the
+  // player is close enough to have been serviced.
+  if (d < WORLD.stationDockRange) {
+    const oreSold = sellOre(game);
+    const soldText = oreSold > 0 ? `，${oreSold} 单位矿石已在灯塔站出售` : '';
+    endGame(game, true, `全部 ${discoveriesTotal(world)} 处目标勘测完毕${soldText}，数据安全送达。Kestrel 星系的星图从此有了你的名字。`);
   }
 }
 
@@ -139,6 +158,9 @@ function updatePlaying(game, dt, ctl) {
   updateWorld(world, dt);
 
   // Steering: manual turn, or autopilot toward a clicked waypoint.
+  // Manual steering or braking cancels the waypoint: the player is in charge.
+  if (game.waypoint && (ctl.turnLeft || ctl.turnRight || ctl.brake)) game.waypoint = null;
+  let autoThrust = false;
   if (game.waypoint) {
     const dx = game.waypoint.x - ship.x, dy = game.waypoint.y - ship.y;
     const dist = Math.hypot(dx, dy);
@@ -147,16 +169,24 @@ function updatePlaying(game, dt, ctl) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     ship.angle += Math.max(-SHIP.turnRate * dt, Math.min(SHIP.turnRate * dt, diff));
-    if (dist < 30 || Math.abs(diff) > 1.2) {
-      // Arrived, or the target slipped behind us: stop and let the player steer.
-      if (dist < 30) game.waypoint = null;
+    if (dist < 30) {
+      game.waypoint = null; // arrived
+    } else {
+      // Only thrust once roughly facing the target; brake on approach so the
+      // ship settles at the waypoint instead of overshooting it.
+      autoThrust = Math.abs(diff) < 0.6;
+      const speedNow = Math.hypot(ship.vx, ship.vy);
+      if (dist < 150 && speedNow > 50) {
+        const cut = Math.min(speedNow - 50, SHIP.brakeAccel * dt);
+        ship.vx -= (ship.vx / speedNow) * cut;
+        ship.vy -= (ship.vy / speedNow) * cut;
+      }
     }
   } else {
     if (ctl.turnLeft) ship.angle -= SHIP.turnRate * dt;
     if (ctl.turnRight) ship.angle += SHIP.turnRate * dt;
   }
 
-  const autoThrust = !!game.waypoint;
   const thrusting = (ctl.thrust || autoThrust) && ship.fuel > 0;
   ship.thrusting = thrusting;
   if (thrusting) {
@@ -252,7 +282,11 @@ function updatePlaying(game, dt, ctl) {
   // Scanning: hold E near an unscanned planet or anomaly.
   const target = nearestTarget(game);
   if (ctl.scan && target) {
-    game.scanTarget = target.ref;
+    // Switching targets restarts the scan: progress never carries over.
+    if (game.scanTarget !== target.ref) {
+      game.scanTarget = target.ref;
+      game.scanProgress = 0;
+    }
     game.scanTargetPos = target.pos;
     game.scanProgress += dt / SCAN.holdSeconds;
     if (Math.random() < dt * 6) audio.scanTick();
@@ -269,20 +303,29 @@ function updatePlaying(game, dt, ctl) {
     game.scanProgress = 0;
   }
 
-  // Harvesting: hold F slow and close to a planet.
+  // Harvesting: hold F slow and close to a planet. Each planet's yield is
+  // capped, so parking on one world can never farm the score without bound.
   const hp = nearestPlanetForHarvest(game);
-  if (ctl.harvest && hp && speed < 70) {
+  if (ctl.harvest && hp && speed < HARVEST.maxHarvestSpeed) {
     const p = hp.ref;
-    if (p.yields === 'ore') {
-      ship.ore += HARVEST.orePerSecond * dt;
-      p.harvested += HARVEST.orePerSecond * dt;
-      if (Math.random() < dt * 4) audio.harvest();
-    } else if (p.yields === 'fuel') {
-      ship.fuel = Math.min(SHIP.maxFuel, ship.fuel + HARVEST.fuelPerSecond * dt);
-      if (Math.random() < dt * 4) audio.harvest();
-    } else {
-      ship.data += 1.5 * dt;
-      if (Math.random() < dt * 4) audio.harvest();
+    const cap = p.yields === 'ore' ? HARVEST.oreCapPerPlanet
+      : p.yields === 'data' ? HARVEST.dataCapPerPlanet : Infinity;
+    const remaining = cap - p.harvested;
+    if (remaining > 0) {
+      if (p.yields === 'ore') {
+        const gain = Math.min(HARVEST.orePerSecond * dt, remaining);
+        ship.ore += gain;
+        p.harvested += gain;
+        if (Math.random() < dt * 4) audio.harvest();
+      } else if (p.yields === 'fuel') {
+        ship.fuel = Math.min(SHIP.maxFuel, ship.fuel + HARVEST.fuelPerSecond * dt);
+        if (Math.random() < dt * 4) audio.harvest();
+      } else {
+        const gain = Math.min(1.5 * dt, remaining);
+        ship.data += gain;
+        p.harvested += gain;
+        if (Math.random() < dt * 4) audio.harvest();
+      }
     }
   }
 
@@ -290,10 +333,8 @@ function updatePlaying(game, dt, ctl) {
   const sp = stationPosition(world);
   const dockD = Math.hypot(sp.x - ship.x, sp.y - ship.y);
   if (dockD < WORLD.stationDockRange) {
-    const sold = Math.floor(ship.ore);
+    const sold = sellOre(game);
     if (sold > 0) {
-      ship.credits += sold * HARVEST.creditsPerOre;
-      ship.ore -= sold;
       logDiscovery(game, '灯塔站补给', `出售 ${sold} 矿石，获得 ${sold * HARVEST.creditsPerOre} 信用点；燃料与船体已补满。`);
       audio.dock();
     } else if (ship.fuel < SHIP.maxFuel - 1 || ship.hull < SHIP.maxHull - 1) {
@@ -306,12 +347,27 @@ function updatePlaying(game, dt, ctl) {
   // Mouse click: set an autopilot waypoint (screen -> world).
   const click = input.consumeClick();
   if (click) {
-    const rect = canvas.getBoundingClientRect();
-    const sx = click.x - rect.left, sy = click.y - rect.top;
-    game.waypoint = {
-      x: game.camera.x + (sx - canvas.width / 2),
-      y: game.camera.y + (sy - canvas.height / 2),
-    };
+    if (click.source === 'minimap') {
+      // Invert drawMinimap's mapping: px = 75 + (x / R) * 71, R = systemRadius.
+      // getBoundingClientRect is the border box; the canvas content box is
+      // inset by the 1px border, so subtract it before scaling.
+      const rect = minimap.getBoundingClientRect();
+      const borderX = (rect.width - minimap.clientWidth) / 2;
+      const borderY = (rect.height - minimap.clientHeight) / 2;
+      const mx = (click.x - rect.left - borderX) * (minimap.width / minimap.clientWidth);
+      const my = (click.y - rect.top - borderY) * (minimap.height / minimap.clientHeight);
+      game.waypoint = {
+        x: (mx - minimap.width / 2) * WORLD.systemRadius / (minimap.width / 2 - 4),
+        y: (my - minimap.height / 2) * WORLD.systemRadius / (minimap.height / 2 - 4),
+      };
+    } else {
+      const rect = canvas.getBoundingClientRect();
+      const sx = click.x - rect.left, sy = click.y - rect.top;
+      game.waypoint = {
+        x: game.camera.x + (sx - canvas.width / 2),
+        y: game.camera.y + (sy - canvas.height / 2),
+      };
+    }
   }
   if (ctl.cancel) game.waypoint = null;
   if (ctl.mute) {
@@ -326,9 +382,11 @@ function updatePlaying(game, dt, ctl) {
 
 function updateHud(game) {
   const s = game.ship;
-  hud.fuel.textContent = `${Math.floor(s.fuel)} / ${SHIP.maxFuel}`;
+  // Numbers live in an overlay span, not inside the shrinking fill, so they
+  // stay readable even at 0.
+  hud.fuelText.textContent = `${Math.floor(s.fuel)} / ${SHIP.maxFuel}`;
   hud.fuel.style.width = `${s.fuel}%`;
-  hud.hull.textContent = `${Math.floor(s.hull)} / ${SHIP.maxHull}`;
+  hud.hullText.textContent = `${Math.floor(s.hull)} / ${SHIP.maxHull}`;
   hud.hull.style.width = `${s.hull}%`;
   hud.ore.textContent = String(Math.floor(s.ore));
   hud.data.textContent = String(Math.floor(s.data));
@@ -338,15 +396,23 @@ function updateHud(game) {
   hud.objective.textContent = done >= total
     ? `9 / 9 完成！返回灯塔站结算。`
     : `目标：勘测 ${done} / ${total} · 回灯塔站补给`;
-  hud.fuel.parentElement.classList.toggle('low', s.fuel < 25);
-  hud.hull.parentElement.classList.toggle('low', s.hull < 30);
+  hud.fuel.parentElement.parentElement.classList.toggle('low', s.fuel < 25);
+  hud.hull.parentElement.parentElement.classList.toggle('low', s.hull < 30);
   const t = nearestTarget(game);
   const hp = nearestPlanetForHarvest(game);
+  const speed = Math.hypot(s.vx, s.vy);
   let hint = '';
   if (game.phase === 'playing') {
-    if (t) hint = `按住 E 扫描「${t.ref.name}」`;
-    else if (hp) hint = `按住 F 在「${hp.ref.name}」采集（${hp.ref.yields === 'fuel' ? '补充燃料' : hp.ref.yields === 'ore' ? '采矿' : '采样数据'}）`;
-    else hint = 'W 推进 · A/D 转向 · S 制动 · 点击星图自动导航 · E 扫描 · F 采集 · H 矿石换燃料';
+    const parts = [];
+    if (t) parts.push(`按住 E 扫描「${t.ref.name}」`);
+    if (hp) {
+      if (speed < HARVEST.maxHarvestSpeed) {
+        parts.push(`按住 F 在「${hp.ref.name}」采集（${hp.ref.yields === 'fuel' ? '补充燃料' : hp.ref.yields === 'ore' ? '采矿' : '采样数据'}）`);
+      } else {
+        parts.push(`速度 ${Math.floor(speed)} 过快，减速到 ${HARVEST.maxHarvestSpeed} 以下才能在「${hp.ref.name}」采集`);
+      }
+    }
+    hint = parts.length ? parts.join(' · ') : 'W 推进 · A/D 转向 · S 制动 · 点击星图自动导航 · E 扫描 · F 采集 · H 矿石换燃料';
   }
   hud.hint.textContent = hint;
 }
@@ -388,7 +454,11 @@ function frame(now) {
   lastTime = now;
   const ctl = input.read();
   if (game.phase === 'title') {
-    updateWorld(game.world, dt);
+    // Title screen: animate the backdrop on a separate visual clock. The
+    // mission clock, flare schedule and station orbit stay frozen at 0 until
+    // launch, so reading the rules costs no time bonus.
+    game.visualTime += dt;
+    input.consumeClick(); // clicks on the title screen navigate nowhere
     if (ctl.confirm) {
       audio.unlock();
       game.phase = 'playing';
@@ -402,6 +472,8 @@ function frame(now) {
     hud.screenEnd.classList.add('hidden');
     hud.screenTitle.classList.remove('hidden');
     hud.log.innerHTML = '';
+  } else {
+    input.consumeClick(); // clicks on the end screen navigate nowhere
   }
   // Camera follows the ship smoothly (frozen for staged screenshots).
   if (!game.frozen) {
@@ -440,6 +512,9 @@ function stageShot(kind) {
     game.camera.x = s.x; game.camera.y = s.y;
   } else if (kind === 'scan') {
     game.frozen = true;
+    // Pyra is already discovered (log + data agree: +10, data 10); the
+    // in-progress scan is Glacies, still unscanned.
+    w.planets[0].scanned = true;
     const p = w.planets[1];
     const pos = planetPosition(p);
     s.x = pos.x - 190; s.y = pos.y - 60; s.angle = 0;
@@ -449,6 +524,7 @@ function stageShot(kind) {
     logDiscovery(game, '发现：灼岩星 Pyra', '熔岩裂缝里嵌着高纯度金属矿脉，采矿无人机一次能带回满舱。（数据 +10）');
   } else if (kind === 'harvest') {
     const p = w.planets[0];
+    p.scanned = true; // the log says Pyra was discovered, so mark it scanned
     const pos = planetPosition(p);
     s.x = pos.x - p.size - 46; s.y = pos.y + 10; s.angle = 0; s.vx = 0; s.vy = 0;
     game.camera.x = (s.x + pos.x) / 2; game.camera.y = (s.y + pos.y) / 2;
@@ -478,4 +554,6 @@ window.addEventListener('keydown', () => audio.unlock(), { once: true });
 window.addEventListener('mousedown', () => audio.unlock(), { once: true });
 // Read-only handle for automated play-testing (no gameplay effect).
 window.__survey = { get state() { return game; } };
+// One-shot confirm for the Launch / Fly Again buttons (see input.pressConfirm).
+window.__confirmGame = () => input.pressConfirm();
 requestAnimationFrame(frame);
